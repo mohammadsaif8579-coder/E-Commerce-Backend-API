@@ -17,7 +17,10 @@ function Login() {
     try {
       const result = await postJson('/login', { email, password });
       localStorage.setItem('auth-token', result.token);
-      navigate('/home');
+      localStorage.setItem('auth-user', JSON.stringify(result.user));
+      navigate(result.user.role === 'admin' ? '/admin' : (location.state?.from?.pathname || '/shop'), {
+        replace: true,
+      });
     } catch (requestError) {
       setError(requestError.message || 'Unable to log in.');
     } finally {

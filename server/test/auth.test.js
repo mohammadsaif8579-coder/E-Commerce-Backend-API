@@ -36,9 +36,11 @@ test('signup and login work directly without email verification', async () => {
       name: 'Test User',
       email: testEmail,
       password: 'test-password-123',
+      role: 'admin',
     });
     assert.equal(signup.status, 201);
     assert.equal(signup.body.user.email, testEmail);
+    assert.equal(signup.body.user.role, 'customer');
     assert.equal('password' in signup.body.user, false);
 
     const storedUser = await User.findOne({ email: testEmail }).select('+password');
@@ -66,6 +68,33 @@ test('signup and login work directly without email verification', async () => {
     assert.equal(login.status, 200);
     assert.equal(login.body.user.email, testEmail);
     assert.equal(jwt.verify(login.body.token, process.env.JWT_SECRET).email, testEmail);
+
+    const adminOnlyResponse = await fetch(`${baseUrl}/api/products`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${login.body.token}`,
+      },
+      body: JSON.stringify({
+        name: 'Unauthorized Product',
+        description: 'Should not be created',
+        price: 10,
+        category: 'Test',
+        stock: 1,
+        imageUrl: 'https://example.com/product.jpg',
+      }),
+    });
+    assert.equal(adminOnlyResponse.status, 403);
+
+    const adminOverviewResponse = await fetch(`${baseUrl}/api/admin/overview`, {
+      headers: { Authorization: `Bearer ${login.body.token}` },
+    });
+    assert.equal(adminOverviewResponse.status, 403);
+
+    const customerListResponse = await fetch(`${baseUrl}/api/customers`, {
+      headers: { Authorization: `Bearer ${login.body.token}` },
+    });
+    assert.equal(customerListResponse.status, 403);
   } finally {
     await User.deleteOne({ email: testEmail });
   }
